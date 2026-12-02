@@ -15,6 +15,7 @@ DS Chat Parser 是一款图形化桌面工具，用于解析 DeepSeek 官方导�
 - **图形化界面**：基于 PySide6 构建，操作直观，无需命令行
 
 ## 🖼️ 效果预览
+<img width="561" height="757" alt="屏幕截图 2026-12-02 161035" src="https://github.com/user-attachments/assets/a6b99091-27ca-4b1c-9330-bc54883cb19f" />
 
 你可以在 Release 页面下载后直接运行体验。
 ## 📦 下载与使用
