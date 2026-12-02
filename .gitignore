@@ -11,6 +11,7 @@ ENV/
 
 #暂存于项目的测试文件和规划
 PLAN/
+test/
 sandbox.py
 try.py
 

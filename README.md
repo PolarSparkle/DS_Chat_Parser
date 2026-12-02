@@ -15,7 +15,6 @@ DS Chat Parser 是一款图形化桌面工具，用于解析 DeepSeek 官方导�
 - **图形化界面**：基于 PySide6 构建，操作直观，无需命令行
 
 ## 🖼️ 效果预览
-<img height="600" alt="ds_chat_parser_UI" src="https://github.com/user-attachments/assets/0db1e95c-9174-46be-8ea8-7d7cd8def076" /> 
 
 你可以在 Release 页面下载后直接运行体验。
 ## 📦 下载与使用
@@ -24,22 +23,22 @@ DS Chat Parser 是一款图形化桌面工具，用于解析 DeepSeek 官方导�
 
 请前往 [Releases](https://github.com/Polaris-light/DS_Chat_Parser/releases) 页面下载最新版本：
 - 推荐下载 `ds_chat_parser_v1.0.0.zip`，解压后双击 `ds_chat_parser.exe` 即可运行
-- 压缩包内附 `使用说明.txt`，建议首次使用时先阅读
+- 压缩包内附 `使用说明.txt`，首次使用时建议阅读
 
 ### 使用步骤
 
-1. 导入 从DeepSeek官方网页端 导出的 `conversations.json` 文件
-2. 点击“解析”按钮，加载会话列表
-3. 勾选需要导出的会话
-4. 选择导出位置和格式（当前支持 TXT）
-5. 根据需要调整配置项（缩进、发言人代称、导出内容等）
+1. 双击 ds_chat_parser.exe 启动程序
+2. 在窗口虚线框内拖入或点击导入 DeepSeek 导出的 zip压缩包(无需解压)
+3. 选择对应的文件版本(2026/11/13之前的选旧版，之后的选新版)
+4. 勾选需要导出的会话，并选择保存路径
+5. 按需调整配置（包含内容、发言人代称等）
 6. 点击“导出”按钮，程序自动处理
 
-### 如何获取 `conversations.json` 文件？
-1. 访问deepseek官方网页端 https://chat.deepseek.com/ 并登录
-2. 点击左下角"..." → 系统设置 → 数据管理
+### 如何获取 聊天记录压缩包？
+1. 打开deepseek官方手机端或网页端
+2. 打开边栏 → 点击左下角"..." → 系统设置 → 数据管理 
 3. 点击"导出所有历史对话" → 导出（或重新导出）
-4. 点击"下载"获取 zip 文件，解压后 conversations.json 即为所需文件
+4. 点击"下载"获取 zip 文件
 
 ## 🛠️ 从源码构建（可选）
 

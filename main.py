@@ -7,7 +7,6 @@ from PySide6.QtCore import QFile, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QFileDialog, QWidget, QListWidgetItem, \
     QAbstractItemView
-from astroid.nodes import Match
 
 # 导入本地模块
 from Workers import JsonParser, ExpKit
@@ -42,16 +41,19 @@ class MainWindow(QMainWindow):
 
         #----------初始化----------
         self.parser_thread: None | JsonParser = None
+        self.curr_zip_version: str | None = None  #当前文件的版本，解析时记下，导出时随参数传递
 
         self.file_list: list[str] = []
         #禁用 列表项被点击时高亮
         self.ui.session_list.setSelectionMode(QAbstractItemView.NoSelection)
         # 初始禁用的控件
-        self.disabled_widget: list[QWidget] = [self.ui.ExportFile_name, ]
+        self.disabled_widget: list[QWidget] = [self.ui.ExportFile_name, self.ui.ChatLogFile_version]
         for disa_wid in self.disabled_widget:
             disa_wid.setEnabled(False)
         #初始隐藏的控件
-        self.hide_widget: list[QWidget] = [self.ui.session_section, self.ui.parsing_progress, self.ui.setting]
+        self.hide_widget: list[QWidget] = [self.ui.session_section, self.ui.parsing_progress,
+                                           self.ui.setting, self.ui.ChatLogFile_version,
+                                           self.ui.ChatLogFile_version_label, self.ui.parse]
         for hide_wid in self.hide_widget:
             sp = hide_wid.sizePolicy()  # 获取当前大小策略
             sp.setRetainSizeWhenHidden(True)  # 设置隐藏后保留空间
@@ -103,6 +105,7 @@ class MainWindow(QMainWindow):
 
     def on_error(self, name, details) -> None:
         QMessageBox.about(self.ui, name, details)
+        self.ui.ChatLogFile_version.setEnabled(True)  #解析出错时解锁版本选择
         self.finished_parser()
 
     def on_finished(self) -> None:
@@ -134,7 +137,7 @@ class MainWindow(QMainWindow):
     def update_filelist(self, file_path: str) -> None:
         """更新待解析文件的列表，并同步显示已添加的文件"""
         #更新列表
-        if not file_path.endswith(".json"):
+        if not file_path.endswith(".zip"):
             return
         self.file_list.clear() # 限制最多一个文件
         self.file_list.append(file_path)
@@ -145,6 +148,10 @@ class MainWindow(QMainWindow):
             prt("点击选择文件 或 直接拖入文件")
         else:
             prt("\n".join(self.file_list))
+            self.ui.ChatLogFile_version_label.show()  #更新文件列表后显示版本选择
+            self.ui.ChatLogFile_version.show()  #更新文件列表后显示版本选择
+            self.ui.ChatLogFile_version.setEnabled(True)
+            self.ui.parse.show()  #更新文件列表后显示解析按钮
 
     #----------控件槽----------
     def parse(self) -> None:
@@ -152,17 +159,26 @@ class MainWindow(QMainWindow):
         if len(self.file_list) == 0:
             return
         self.ui.parse.setEnabled(False)
+        self.ui.ChatLogFile_version.setEnabled(False)  #解析后锁定版本选择
         if not self.ui.session_section.isVisible(): self.ui.session_section.show()  #显示会话列表
         if not self.ui.setting.isVisible(): self.ui.setting.show()  #显示可配置项
         self.ui.session_list.clear()  #清除旧列表
         self.ui.parsing_progress.show()  #显示进度条
         self.ui.parsing_progress.setValue(0)  #重置进度
-        self.start_parser('ls',{'file_list':self.file_list})
+        zip_version: str = ("v3", "old")[self.ui.ChatLogFile_version.currentIndex()]  #获取解析时的文件版本
+        self.curr_zip_version = zip_version
+        #check3 里的筛选项只有v3才有，old版不提供
+        if zip_version == "v3":
+            self.ui.check3.show()
+        else:
+            self.ui.check3.hide()
+        self.start_parser('ls',{'file_list':self.file_list, 'zip_version': zip_version})
 
     def export(self) -> None:
         """执行导出前置，随后启动导出线程"""
         #获取选中的会话
-        sessions: list[dict] = [self.ui.session_list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.ui.session_list.count())
+        sessions: list[dict] = [self.ui.session_list.item(i).data(Qt.ItemDataRole.UserRole) \
+                                for i in range(self.ui.session_list.count())
                  if self.ui.session_list.item(i).checkState() == Qt.CheckState.Checked]
         if not sessions:
             QMessageBox.about(self.ui, "未选中会话", "当前未选中任何会话，请勾选需要导出的会话")
@@ -176,7 +192,7 @@ class MainWindow(QMainWindow):
             merge_sessions: bool = True
 
         #获取文件后缀/文件导出格式
-        exp_suffix_match: Match = re.search(r"\.([a-zA-z]+)", self.ui.ExportFile_format.currentText())
+        exp_suffix_match: re.Match = re.search(r"\.([a-zA-z]+)", self.ui.ExportFile_format.currentText())
         if exp_suffix_match:
             file_suffix: str = exp_suffix_match.group(1).lower()
         else:
@@ -195,7 +211,7 @@ class MainWindow(QMainWindow):
                 return
         else:
             file_name: Union[str, tuple[str]] = (self.ui.ExportFile_NamingFormat.currentText(), )  #返回元组
-        if any(lllegal in file_name for lllegal in lllegal_character):
+        if any(lllegal in str(file_name) for lllegal in lllegal_character):
             QMessageBox.about(self.ui, "文件名不符合规范",  f"文件名不能包含下列任何字符:\n    {lllegal_character}")
             return
 
@@ -229,20 +245,28 @@ class MainWindow(QMainWindow):
             is_AI_think= self.ui.Is_show_AIThink.isChecked(),  #显示AI思考内容
             is_User_file= self.ui.Is_show_UserFile.isChecked(),  #显示用户引用的文件信息
             is_msg_time= self.ui.Is_show_MsgTime.isChecked(),  #显示消息的时间戳
+            is_filter_incomplete= self.ui.Is_filter_incomplete.isChecked(),  #过滤被中断的不完整消息(v3)
+            is_show_editedMsg= self.ui.Is_show_editedMsg.isChecked(),  #包含同一节点的多条修改记录(v3)
+            is_exp_AIMsg= self.ui.Is_exp_AIMsg.isChecked(),  #导出AI消息
+            is_exp_UserMsg= self.ui.Is_exp_UserMsg.isChecked(),  #导出用户消息
         )
-        speaker_name:tuple[str,str] = SpeakersName(User= self.ui.user_name.text(), AI= self.ui.ai_name.text())  #获取发言人代称,索引0为User，1为AI
+        speaker_name:tuple[str,str] = SpeakersName(User= self.ui.user_name.text(), 
+                                                   AI= self.ui.ai_name.text())  #获取发言人代称,索引0为User，1为AI
         #获取缩进符
-        indent_text_match: Match = re.search(r'^(.*?)(?= ".*")', self.ui.Indent_text.currentText())
+        indent_text_match: re.Match = re.search(r'^(.*?)(?= ".*")', self.ui.Indent_text.currentText())
         if indent_text_match:
             indent_text: str = indent_text_match.group(1)
         else:
             indent_text = "双空格"
-
         #启动并传入参数
+        if self.curr_zip_version is None:
+            QMessageBox.about(self.ui, "版本未知", "尚未解析过该文件，请先解析一次会话列表")
+            return
         self.ui.parsing_progress.show()  #显示进度条
         self.ui.parsing_progress.setValue(0)  #重置进度
         self.ui.export.setEnabled(False)  #禁用按钮
-        self.start_parser('exp',{"sessions":sessions,
+        self.start_parser('exp',{"sessions":sessions, "file_list":self.file_list,
+            "zip_version": self.curr_zip_version,
             "config":ExportConfig(
                 file_suffix= file_suffix,
                 exp_path= exp_path,
@@ -260,7 +284,8 @@ class MainWindow(QMainWindow):
     def choice_file(self) -> None:
         """左击选择文件的信号槽"""
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择对话文件（json)", "","JSON文件 (*.json);;所有文件 (*.*)"
+            self, "选择压缩包（zip)", "",
+            "压缩包 (*.zip);;所有文件 (*.*)"
         )
         if file_path:
             self.update_filelist(file_path)
