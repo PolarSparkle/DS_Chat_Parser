@@ -65,10 +65,12 @@ class JsonParser(QThread):
     def list_session_v3(self, zf: zipfile.ZipFile) -> None:
         """读取压缩包内的 chat_session_index.json 并列出所有会话"""
         try:
-            data = ds_reader.read_index_v3(zf)
+            data, skipped = ds_reader.read_index_v3(zf)
         except ValidationFailedError as e:
             self.error.emit("文件错误", str(e))
             return
+        if skipped:
+            self.tips.emit("部分会话已跳过", f"有 {skipped} 个会话索引条目校验失败，已跳过")
         session_len = len(data)
         progress = 0
         for session in data:
@@ -76,7 +78,7 @@ class JsonParser(QThread):
                 self.error.emit("中断任务", "已取消解析")
                 return
             progress += 1
-            self.s_info.emit(f'{session.title}', session.model_dump())
+            self.s_info.emit(f'{session.title or "无标题"}', session.model_dump())
             self.progress.emit(progress, session_len)
         self.finished.emit()
 

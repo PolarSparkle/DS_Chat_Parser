@@ -56,11 +56,11 @@ class DsMessageDictV3(BaseModel):
 class DsSessionIndexDictV3(BaseModel):
     """chat_session_index.json 中的会话条目"""
     id: str
-    title: str
+    title: Optional[str] = None
     pinned: bool = False
     message_count: int = 0
-    inserted_at: str
-    updated_at: str
+    inserted_at: Optional[str] = None
+    updated_at: Optional[str] = None
 class DsSessionDictV3(BaseModel):
     """v3的单份会话文件 chat_sessions/<id>.json"""
     id: str

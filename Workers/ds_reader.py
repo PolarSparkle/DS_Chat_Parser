@@ -1,4 +1,4 @@
-﻿import json, sys, zipfile
+import json, sys, zipfile
 from typing import Any, IO
 from collections.abc import Iterator
 from pathlib import Path
@@ -43,10 +43,20 @@ def read_json_object(zf: zipfile.ZipFile, name: str) -> dict:
 
 
 #region 两版各自的读取入口
-def read_index_v3(zf: zipfile.ZipFile) -> list[DsSessionIndexDictV3]:
-    """读取v3的会话索引并逐条校验"""
+def read_index_v3(zf: zipfile.ZipFile) -> tuple[list[DsSessionIndexDictV3], int]:
+    """读取v3的会话索引并逐条校验，校验不过的条目跳过，不拖累整份索引
+    返回 (可用会话列表, 被跳过的条目数)"""
     data = read_json_member(zf, SESSION_INDEX_NAME_V3)
-    return [DsSessionDictV3.parse_index(raw) for raw in data]
+    sessions: list[DsSessionIndexDictV3] = []
+    skipped = 0
+    for raw in data:
+        try:
+            sessions.append(DsSessionDictV3.parse_index(raw))
+        except ValidationFailedError:
+            skipped += 1
+    if not sessions:
+        raise ValidationFailedError("会话索引校验失败: 没有任何可用的会话条目")
+    return sessions, skipped
 
 
 def read_sessions_old(zf: zipfile.ZipFile) -> list[DsSessionDict]:
